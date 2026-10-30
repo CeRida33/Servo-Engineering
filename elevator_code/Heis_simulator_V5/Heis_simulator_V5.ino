@@ -10,24 +10,22 @@
 
 #define DEBUG 0  // 1 = skriv motorCount til Serial (9600) for kalibrering
 
-// ---------- PINNER OG KONSTANTER ----------
-
+// Pins and constants
 const byte FLOORS = 7;
 const byte BUTTONS[FLOORS] = {23, 24, 25, 26, 27, 28, 29};     // Etasje 1-5
 const byte FLOOR_LEDS[FLOORS] = {48, 47, 46, 45, 44, 43, 42};  // Lyser i etasjen heisen er i
 
-// Joystick Y velger OPP/NED for etasjeknapp. Midten (dodsonen) = heisknapp.
+// Joystick Y velgerchoose UP or DOWN outside the cabin in each floor.
 const byte JOY_Y = A2;
 const bool JOYSTICK_UP_IS_HIGH = true;
 const int JOY_LOW = 350;
 const int JOY_HIGH = 674;
 
-// Motorencoder: Hall, 16 poler, gir 131:1, pa interruptpinnene 20 og 21.
+// Motorencoder has 16 poles, gir 131:1, pa interruptpin 20 and 21.
 const byte ENCODER_A = 20;
 const byte ENCODER_B = 21;
-const int ENCODER_SIGN = -1;  // Sett til -1 hvis tellingen gar NED nar heisen kjorer OPP
-// Alle flanker pa begge kanaler (overgangstabell): 64 tellinger per
-// motorrunde x 131 = 8384 tellinger per svinghjulsrunde = en etasje.
+const int ENCODER_SIGN = -1;  // Set to -1 counter goes wrong way
+// All flanks count 64 and ratio of 131 make count = 8384 (one floor)
 const long COUNTS_PER_FLOOR = 8384;
 
 // DC-motor (DRV8840). Decay LOW = motoren bremser nar PWM er 0.
