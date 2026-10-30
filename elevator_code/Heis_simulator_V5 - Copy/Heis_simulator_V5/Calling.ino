@@ -1,17 +1,16 @@
-// ---------- Callings
+// ---------- Calls ----------
 
-// Finnes det et anrop i etasjen?
 bool requestAt(int floor) {
   return bCab[floor] || bUp[floor] || bDown[floor];
 }
 
-// Skal heisen stoppe her? Heisknapp, eller etasjeknapp i samme retning.
+// Cab call, or hall call in the current direction.
 bool stopHere() {
   return bCab[currentFloor] ||
          (direction > 0 ? bUp[currentFloor] : bDown[currentFloor]);
 }
 
-// Finnes det anrop lenger fram i retning dir?
+// Any call further in direction dir?
 bool requestAhead(int dir) {
   for (int f = currentFloor + dir; f >= 0 && f < FLOORS; f += dir) {
     if (requestAt(f)) return true;
@@ -19,13 +18,13 @@ bool requestAhead(int dir) {
   return false;
 }
 
-// Finnes det anrop i motsatt retning (her eller bak heisen)?
+// Any call in the opposite direction, here or behind?
 bool requestOpposite() {
   bool oppositeHere = direction > 0 ? bDown[currentFloor] : bUp[currentFloor];
   return oppositeHere || requestAhead(-direction);
 }
 
-// Sletter anropene som er betjent i denne etasjen (REQ 13).
+// Clears served calls on this floor (REQ 13).
 void clearButtonsHere() {
   bCab[currentFloor] = false;
 

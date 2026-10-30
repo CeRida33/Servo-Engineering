@@ -1,21 +1,21 @@
-// ---------- HEISLOGIKK ----------
+// ---------- Elevator logic ----------
 
-// Tilstandsmaskinen. Kalles hver runde i loop(), blokkerer aldri.
+// State machine, called every loop. Never blocks.
 void updateElevator() {
   unsigned long now = millis();
 
   switch (state) {
     case DECIDE:
       if (stopHere()) {
-        startStopping();                
+        startStopping();
       } else if (requestAhead(direction)) {
         startOneFloorMove();
       } else if (requestOpposite()) {
         stopCabin();
-        direction = -direction;         
+        direction = -direction;
         displayDirty = true;
       } else {
-        stopCabin();                    
+        stopCabin();
       }
       break;
 
@@ -30,15 +30,15 @@ void updateElevator() {
         currentFloor += direction;
         setState(DECIDE);
       } else if (wrongWay) {
-        enterFault("FEIL: feil vei");
+        enterFault("FAULT: wrong way");
       } else if (now - travelStarted >= MOVE_TIMEOUT_MS) {
-        enterFault("FEIL: tidsfrist");
+        enterFault("FAULT: timeout");
       }
       break;
     }
 
     case STOPPING:
-      // Sammenlign tellingen hvert SETTLE_MS. Nesten uendret = star stille.
+      // Standstill = count almost unchanged over SETTLE_MS.
       if (now - lastStillCheck >= SETTLE_MS) {
         long count = readMotorCount();
 
@@ -57,7 +57,7 @@ void updateElevator() {
       }
       break;
 
-    default:  // OPENING/CLOSING styres av updateDoor(). FAULT: star til reset.
+    default:  // OPENING/CLOSING: updateDoor(). FAULT: wait for reset.
       break;
   }
 
@@ -66,35 +66,35 @@ void updateElevator() {
 
 // ---------- LCD ----------
 
-// Skriver en hel linje med mellomrom bak, sa den ikke ma viskes ut forst.
+// Writes a full 16-char line, padded with spaces.
 void printLine(byte row, const char *text) {
   lcd.setCursor(0, row);
   byte n = lcd.print(text);
   while (n++ < 16) lcd.write(' ');
 }
 
-// Dorens tilstand.
+// REQ 7
 const char *doorText() {
-  if (state == DOOR_OPEN) return "APEN";
-  if (state == OPENING || state == CLOSING) return "HALV";
-  return "LUKKET";
+  if (state == DOOR_OPEN) return "OPEN";
+  if (state == OPENING || state == CLOSING) return "HALF";
+  return "CLOSED";
 }
 
 const char *statusText() {
   if (state == FAULT) return faultText;
-  if (invalidShown) return "Ugyldig valg";
+  if (invalidShown) return "Invalid choice";
 
   switch (state) {
-    case MOVING:    return direction > 0 ? "Kjorer OPP" : "Kjorer NED";
-    case STOPPING:  return "Stopper";
-    case OPENING:   return "Dor apner";
-    case DOOR_OPEN: return direction > 0 ? "Dor APEN OPP" : "Dor APEN NED";
-    case CLOSING:   return "Dor lukker";
-    default:        return "Ledig";
+    case MOVING:    return direction > 0 ? "Moving UP" : "Moving DOWN";
+    case STOPPING:  return "Stopping";
+    case OPENING:   return "Door opening";
+    case DOOR_OPEN: return direction > 0 ? "Door open UP" : "Door open DOWN";
+    case CLOSING:   return "Door closing";
+    default:        return "Idle";
   }
 }
 
-// Tegner LED og LCD bare nar noe er endret (displayDirty).
+// Redraws LEDs and LCD only when something changed.
 void updateDisplay() {
   if (invalidShown && millis() - invalidAt >= MESSAGE_MS) {
     invalidShown = false;
@@ -109,13 +109,13 @@ void updateDisplay() {
   }
 
   char line[17];
-  snprintf(line, sizeof line, "Etg:%d Dor:%s", currentFloor + 1, doorText());
+  snprintf(line, sizeof line, "Fl:%d Door:%s", currentFloor + 1, doorText());
   printLine(0, line);
   printLine(1, statusText());
 }
 
 #if DEBUG
-// Skriver telling og mal hvert 200 ms (se testplanen).
+// Prints count and target every 200 ms.
 void debugPrint() {
   static unsigned long lastPrint = 0;
 

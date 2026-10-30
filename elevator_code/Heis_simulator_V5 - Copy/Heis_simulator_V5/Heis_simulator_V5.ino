@@ -2,61 +2,58 @@
 #include "dac.h"
 #include <util/atomic.h>
 
-// E
-// Heis med 5 etasjer pa All in One Servo Lab (Arduino Mega 2560).
-// DC-motoren er heisen. Posisjonen males med motorencoderen:
-// en etasje = en runde pa svinghjulet. Stepmotoren er dora.
-// Oppstart: kupeen star i etasje 1 med lukket dor. Det finnes ingen
-// etasjesensor, sa motorCount = 0 ved oppstart betyr etasje 1.
+// 7-floor elevator on the All in One Servo Lab (Arduino Mega 2560).
+// DC motor = cabin, position from the motor encoder (1 floor = 1 flywheel turn).
+// Stepper motor = door. Start with the cabin at floor 1, door closed.
 
-#define DEBUG 0  // 1 = skriv motorCount til Serial (9600) for kalibrering
+#define DEBUG 0  // 1 = print motorCount to Serial (9600)
 
-// Pins and constants
+// ---------- Pins and constants ----------
+
 const byte FLOORS = 7;
-const byte BUTTONS[FLOORS] = {23, 24, 25, 26, 27, 28, 29};     // Etasje 1-5
-const byte FLOOR_LEDS[FLOORS] = {48, 47, 46, 45, 44, 43, 42};  // Lyser i etasjen heisen er i
+const byte BUTTONS[FLOORS] = {23, 24, 25, 26, 27, 28, 29};     // Floor 1-7
+const byte FLOOR_LEDS[FLOORS] = {48, 47, 46, 45, 44, 43, 42};  // Floor 1-7
 
-// Joystick Y velgerchoose UP or DOWN outside the cabin in each floor.
+// Joystick Y: up/down selects a hall call, centre = cab call.
 const byte JOY_Y = A2;
 const bool JOYSTICK_UP_IS_HIGH = true;
 const int JOY_LOW = 350;
 const int JOY_HIGH = 674;
 
-// Motorencoder has 16 poles, gir 131:1, pa interruptpin 20 and 21.
+// Motor encoder: 16 poles, gear 131:1, interrupt pins 20 and 21.
 const byte ENCODER_A = 20;
 const byte ENCODER_B = 21;
-const int ENCODER_SIGN = -1;  // Set to -1 counter goes wrong way
-// All flanks count 64 and ratio of 131 make count = 8384 (one floor)
-const long COUNTS_PER_FLOOR = 8384;
+const int ENCODER_SIGN = -1;         // Flips count direction
+const long COUNTS_PER_FLOOR = 8384;  // 64 counts/rev x 131
 
-// DC-motor (DRV8840). Decay LOW = motoren bremser nar PWM er 0.
+// DC motor (DRV8840). Decay LOW = brake at PWM 0.
 const byte PWM_PIN = 7;
 const byte PHASE_PIN = 6;
 const byte DECAY_PIN = 5;
 const byte MOTOR_PWM = 180;
-const bool UP_PHASE_HIGH = true;  // Phase HIGH = opp
+const bool UP_PHASE_HIGH = true;
 
-// Stepmotor for dora (DRV8813), halvsteg.
+// Door stepper (DRV8813), half-step.
 const byte ENABLE_A = 69;
 const byte PHASE_A = 68;
 const byte ENABLE_B = 67;
 const byte PHASE_B = 66;
 const int DOOR_OPEN_DIRECTION = 1;
-const int DOOR_HALF_STEPS = 200;  // 200 halvsteg = helt apen
+const int DOOR_HALF_STEPS = 200;  // Fully open
 
 const byte LCD_BACKLIGHT = 4;
 
-// Tider og grenser
-const unsigned long MOVE_TIMEOUT_MS = 5000;  // Maks tid per etasje, ellers FEIL
-const long WRONG_WAY_COUNTS = 200;           // Sa langt feil vei gir FEIL
-const unsigned long SETTLE_MS = 100;         // Motoren ma sta stille sa lenge for dora apner
-const long STILL_COUNTS = 2;                 // Tillatt stoy pa encoderen nar den star stille
+// Timing and limits
+const unsigned long MOVE_TIMEOUT_MS = 5000;  // Max time per floor
+const long WRONG_WAY_COUNTS = 200;           // Wrong-way limit
+const unsigned long SETTLE_MS = 100;         // Standstill time before door opens
+const long STILL_COUNTS = 2;                 // Encoder noise allowed at standstill
 const unsigned long DOOR_HOLD_MS = 4000;
 const unsigned long STEP_INTERVAL_US = 2500;
 const unsigned long DEBOUNCE_MS = 30;
-const unsigned long MESSAGE_MS = 1000;       // "Ugyldig valg" vises i ca. 1 s
+const unsigned long MESSAGE_MS = 1000;       // "Invalid choice" display time
 
-// Encoder: (forrige tilstand << 2 | ny tilstand) -> +1, -1 eller 0.
+// Encoder: (old state << 2 | new state) -> +1, -1 or 0.
 const int8_t transitionTable[16] = {
    0, -1,  1,  0,
    1,  0,  0, -1,
@@ -64,7 +61,7 @@ const int8_t transitionTable[16] = {
    0,  1, -1,  0
 };
 
-// Halvstegtabell for dormotoren.
+// Door half-step table.
 const byte enableA[8] = {1, 0, 1, 1, 1, 0, 1, 1};
 const byte phaseA[8]  = {1, 1, 0, 0, 0, 1, 1, 1};
 const byte enableB[8] = {1, 1, 1, 0, 1, 1, 1, 0};
@@ -73,36 +70,36 @@ const byte phaseB[8]  = {1, 1, 1, 1, 0, 0, 0, 1};
 LiquidCrystal lcd(41, 40, 37, 36, 35, 34);
 
 enum State {
-  DECIDE,     // Velger neste handling
-  MOVING,     // Moving one floor
-  STOPPING,   // Motor av, venter til encoderen star stille
+  DECIDE,
+  MOVING,
+  STOPPING,  // Motor off, waiting for standstill
   OPENING,
   DOOR_OPEN,
   CLOSING,
-  FAULT       // Feil: star til reset
+  FAULT      // Stays until reset
 };
 
 State state = DECIDE;
 
-int currentFloor = 0;  // 0-4 internt
-int direction = 1;     // Startretning OPP (UML v4: Init dir = UP)
+int currentFloor = 0;  // 0-6
+int direction = 1;     // Start UP
 
-bool bCab[FLOORS] = {};   // Heisknapper (inne i kupeen)
-bool bUp[FLOORS] = {};    // Etasjeknapper OPP
-bool bDown[FLOORS] = {};  // Etasjeknapper NED
+bool bCab[FLOORS] = {};   // Cab calls
+bool bUp[FLOORS] = {};    // Hall calls UP
+bool bDown[FLOORS] = {};  // Hall calls DOWN
 
 bool rawPressed[FLOORS] = {};
 bool stablePressed[FLOORS] = {};
 unsigned long buttonChanged[FLOORS] = {};
 
-volatile long motorCount = 0;  // Telles i interrupt
+volatile long motorCount = 0;
 volatile byte previousEncoderState = 0;
 
-long startCount = 0;   // Telling da kjoringen startet (feil vei-sjekk)
-long targetCount = 0;  // Telling i neste etasje
-long lastCount = 0;    // Forrige telling i STOPPING
+long startCount = 0;   // Count at start of move
+long targetCount = 0;  // Count at next floor
+long lastCount = 0;    // Last count in STOPPING
 
-int doorPosition = 0;  // 0 = lukket, DOOR_HALF_STEPS = apen
+int doorPosition = 0;  // 0 = closed, DOOR_HALF_STEPS = open
 int sequenceIndex = 0;
 
 bool displayDirty = true;
@@ -115,23 +112,21 @@ unsigned long doorOpened = 0;
 unsigned long lastStep = 0;
 unsigned long invalidAt = 0;
 
-
-
-// ---------- Startup ----------
+// ---------- Setup and loop ----------
 
 void setup() {
 #if DEBUG
   Serial.begin(9600);
 #endif
 
-  // DC-motor av. Decay LOW: bremser ved PWM 0.
+  // DC motor off
   pinMode(PWM_PIN, OUTPUT);
   pinMode(PHASE_PIN, OUTPUT);
   pinMode(DECAY_PIN, OUTPUT);
   stopCabin();
   digitalWrite(DECAY_PIN, LOW);
 
-  // Dormotor: spolene av til forste steg.
+  // Door motor off
   pinMode(ENABLE_A, OUTPUT);
   pinMode(PHASE_A, OUTPUT);
   pinMode(ENABLE_B, OUTPUT);
@@ -139,14 +134,14 @@ void setup() {
   releaseDoor();
 
   dac_init();
-  set_dac(4095, 4095);  // 1 A per fase i dormotoren
+  set_dac(4095, 4095);  // 1 A per door phase
 
   for (byte f = 0; f < FLOORS; ++f) {
     pinMode(FLOOR_LEDS[f], OUTPUT);
-    pinMode(BUTTONS[f], INPUT);  // Pull-down og debounce sitter pa kortet
+    pinMode(BUTTONS[f], INPUT);
   }
 
-  // Motorencoder. motorCount = 0 her betyr etasje 1.
+  // Encoder: motorCount = 0 is floor 1
   pinMode(ENCODER_A, INPUT_PULLUP);
   pinMode(ENCODER_B, INPUT_PULLUP);
   previousEncoderState =

@@ -1,6 +1,6 @@
-// ---------- KNAPPER ----------
+// ---------- Buttons ----------
 
-// Leser joysticken: 1 = opp, -1 = ned, 0 = midten.
+// 1 = up, -1 = down, 0 = centre.
 int joystickDirection() {
   int yValue = analogRead(JOY_Y);
 
@@ -9,7 +9,7 @@ int joystickDirection() {
   return 0;
 }
 
-// Debouncer knappene og registrerer et anrop ved hvert nytt trykk.
+// Debounces the buttons and registers a call on each new press.
 void readFloorButtons() {
   unsigned long now = millis();
 
@@ -25,17 +25,16 @@ void readFloorButtons() {
       stablePressed[f] = pressed;
 
       if (pressed) {
-        // Joysticken leses bare nar en knapp faktisk trykkes.
         int selectedDirection = joystickDirection();
 
         if (selectedDirection == 0) {
-          bCab[f] = true;                       // Heisknapp (REQ 11)
+          bCab[f] = true;                       // REQ 11
         } else if (selectedDirection > 0 && f < FLOORS - 1) {
-          bUp[f] = true;                        // OPP-knapp (REQ 9)
+          bUp[f] = true;                        // REQ 9
         } else if (selectedDirection < 0 && f > 0) {
-          bDown[f] = true;                      // NED-knapp (REQ 10)
+          bDown[f] = true;                      // REQ 10
         } else {
-          invalidShown = true;                  // OPP i etg 5 / NED i etg 1
+          invalidShown = true;                  // UP at top / DOWN at floor 1
           invalidAt = now;
         }
 

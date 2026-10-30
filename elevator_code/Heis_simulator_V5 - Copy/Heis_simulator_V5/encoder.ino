@@ -1,13 +1,13 @@
-// ---------- MOTORENCODER ----------
+// ---------- Motor encoder ----------
 
-// Kjorer ved hver flanke pa A eller B og teller +1/-1 via overgangstabellen.
+// Runs on every edge of A or B.
 void encoderInterrupt() {
   byte currentState = (digitalRead(ENCODER_A) << 1) | digitalRead(ENCODER_B);
   motorCount += transitionTable[(previousEncoderState << 2) | currentState];
   previousEncoderState = currentState;
 }
 
-// Leser motorCount trygt: long er 4 byte og kan endres midt i lesingen.
+// Atomic read: motorCount is 4 bytes and changes in the interrupt.
 long readMotorCount() {
   long count;
 

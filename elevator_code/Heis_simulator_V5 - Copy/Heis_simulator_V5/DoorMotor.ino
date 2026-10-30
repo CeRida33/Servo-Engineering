@@ -1,11 +1,11 @@
-// ---------- Door-MOTOR ----------
+// ---------- Motors ----------
 
 void setState(State next) {
   state = next;
   displayDirty = true;
 }
 
-// PWM 0 med decay LOW: motoren bremser.
+// PWM 0 with decay LOW brakes the motor.
 void stopCabin() {
   analogWrite(PWM_PIN, 0);
 }
@@ -15,7 +15,7 @@ void releaseDoor() {
   digitalWrite(ENABLE_B, LOW);
 }
 
-// Stopper motoren. Dora apnes forst nar encoderen star stille (SAF 8).
+// Motor off; the door opens only at standstill (SAF 8).
 void startStopping() {
   stopCabin();
   lastCount = readMotorCount();
@@ -33,15 +33,15 @@ void startClosing() {
   setState(CLOSING);
 }
 
-// Starter kjoring en etasje i retning direction. Dora ma vaere lukket (SAF 8).
+// Moves one floor in the current direction. Door must be closed (SAF 8).
 void startOneFloorMove() {
   if (doorPosition != 0) return;
 
   int nextFloor = currentFloor + direction;
-  if (nextFloor < 0 || nextFloor >= FLOORS) return;  // REQ 5 og 6
+  if (nextFloor < 0 || nextFloor >= FLOORS) return;  // REQ 5 and 6
 
   startCount = readMotorCount();
-  targetCount = nextFloor * COUNTS_PER_FLOOR;  // Absolutt mal: feil hoper seg ikke opp
+  targetCount = nextFloor * COUNTS_PER_FLOOR;  // Absolute target, no drift
 
   digitalWrite(PHASE_PIN, (direction > 0) == UP_PHASE_HIGH ? HIGH : LOW);
   analogWrite(PWM_PIN, MOTOR_PWM);
@@ -50,14 +50,13 @@ void startOneFloorMove() {
   setState(MOVING);
 }
 
-// Stopper motoren ved feil. Heisen star til den resettes.
+// Stops the motor; stays in FAULT until reset.
 void enterFault(const char *text) {
   stopCabin();
   faultText = text;
   setState(FAULT);
 }
 
-// Skriver ett halvsteg til dormotoren. Tabellen setter enable selv.
 void writeDoorStep(int index) {
   digitalWrite(PHASE_A, phaseA[index]);
   digitalWrite(PHASE_B, phaseB[index]);
@@ -65,7 +64,7 @@ void writeDoorStep(int index) {
   digitalWrite(ENABLE_B, enableB[index]);
 }
 
-// Tar ett halvsteg hvert STEP_INTERVAL_US mens dora apner eller lukker.
+// One half-step every STEP_INTERVAL_US while opening or closing.
 void updateDoor() {
   if (state != OPENING && state != CLOSING) return;
 
@@ -85,7 +84,7 @@ void updateDoor() {
     doorPosition = DOOR_HALF_STEPS;
     releaseDoor();
 
-    clearButtonsHere();  // Forst nar dora er helt apen (REQ 13)
+    clearButtonsHere();  // Only when fully open (REQ 13)
     doorOpened = millis();
     setState(DOOR_OPEN);
   } else if (state == CLOSING && doorPosition <= 0) {
