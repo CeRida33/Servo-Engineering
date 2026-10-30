@@ -28,6 +28,7 @@ void updateElevator() {
 
       if (arrived) {
         currentFloor += direction;
+        logEvent('F', currentFloor + 1);
         setState(DECIDE);
       } else if (wrongWay) {
         enterFault("FAULT: wrong way");

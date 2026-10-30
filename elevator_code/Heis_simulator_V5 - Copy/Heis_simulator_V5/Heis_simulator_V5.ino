@@ -2,17 +2,16 @@
 #include "dac.h"
 #include <util/atomic.h>
 
-// 7-floor elevator on the All in One Servo Lab (Arduino Mega 2560).
 // DC motor = cabin, position from the motor encoder (1 floor = 1 flywheel turn).
 // Stepper motor = door. Start with the cabin at floor 1, door closed.
 
-#define DEBUG 0  // 1 = print motorCount to Serial (9600)
+#define DEBUG 0  // 1 = also print motorCount (mixes with the event log)
 
 // ---------- Pins and constants ----------
 
 const byte FLOORS = 7;
 const byte BUTTONS[FLOORS] = {23, 24, 25, 26, 27, 28, 29};     // Floor 1-7
-const byte FLOOR_LEDS[FLOORS] = {48, 47, 46, 45, 44, 43, 42};  // Floor 1-7
+const byte FLOOR_LEDS[FLOORS] = {48, 47, 46, 45, 44, 43, 42};  // Floot/light 1-7
 
 // Joystick Y: up/down selects a hall call, centre = cab call.
 const byte JOY_Y = A2;
@@ -115,9 +114,10 @@ unsigned long invalidAt = 0;
 // ---------- Setup and loop ----------
 
 void setup() {
-#if DEBUG
-  Serial.begin(9600);
-#endif
+  // Event log for MATLAB (Plotting.ino)
+  Serial.begin(115200);
+  Serial.println("t_ms,kind,floor");
+  logEvent('F', 1);
 
   // DC motor off
   pinMode(PWM_PIN, OUTPUT);

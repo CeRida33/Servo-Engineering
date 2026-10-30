@@ -29,10 +29,13 @@ void readFloorButtons() {
 
         if (selectedDirection == 0) {
           bCab[f] = true;                       // REQ 11
+          logEvent('C', f + 1);
         } else if (selectedDirection > 0 && f < FLOORS - 1) {
           bUp[f] = true;                        // REQ 9
+          logEvent('U', f + 1);
         } else if (selectedDirection < 0 && f > 0) {
           bDown[f] = true;                      // REQ 10
+          logEvent('D', f + 1);
         } else {
           invalidShown = true;                  // UP at top / DOWN at floor 1
           invalidAt = now;
