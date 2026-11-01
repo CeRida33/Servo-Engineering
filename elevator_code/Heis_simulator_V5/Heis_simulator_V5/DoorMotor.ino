@@ -7,6 +7,7 @@ void setState(State next) {
 
 // PWM 0 with decay LOW brakes the motor.
 void stopCabin() {
+  cabinPwm = 0;
   analogWrite(PWM_PIN, 0);
 }
 
@@ -43,11 +44,29 @@ void startOneFloorMove() {
   startCount = readMotorCount();
   targetCount = nextFloor * COUNTS_PER_FLOOR;  // Absolute target, no drift
 
+  // From rest: start slow and ramp up. Passing a floor: keep the speed.
+  if (cabinPwm == 0) {
+    rampStartCount = startCount;
+    cabinPwm = MIN_PWM;
+  }
+
   digitalWrite(PHASE_PIN, (direction > 0) == UP_PHASE_HIGH ? HIGH : LOW);
-  analogWrite(PWM_PIN, MOTOR_PWM);
+  analogWrite(PWM_PIN, cabinPwm);
 
   travelStarted = millis();
   setState(MOVING);
+}
+
+// Speed ramp: up over RAMP_COUNTS from rest, down over RAMP_COUNTS before a stop.
+void updateCabinSpeed(long count) {
+  long ramp = min(abs(count - rampStartCount), RAMP_COUNTS);
+
+  if (stopsAtNextFloor()) {
+    ramp = min(ramp, abs(targetCount - count));
+  }
+
+  cabinPwm = MIN_PWM + (MOTOR_PWM - MIN_PWM) * ramp / RAMP_COUNTS;
+  analogWrite(PWM_PIN, cabinPwm);
 }
 
 // Stops the motor; stays in FAULT until reset.
@@ -64,12 +83,19 @@ void writeDoorStep(int index) {
   digitalWrite(ENABLE_B, enableB[index]);
 }
 
-// One half-step every STEP_INTERVAL_US while opening or closing.
+// One half-step per interval while opening or closing.
+// Soft start/stop: up to 3x slower steps near both ends.
 void updateDoor() {
   if (state != OPENING && state != CLOSING) return;
 
+  int fromEnd = min(doorPosition, DOOR_HALF_STEPS - doorPosition);
+  unsigned long interval = STEP_INTERVAL_US;
+  if (fromEnd < DOOR_RAMP_STEPS) {
+    interval += 2 * STEP_INTERVAL_US * (DOOR_RAMP_STEPS - fromEnd) / DOOR_RAMP_STEPS;
+  }
+
   unsigned long now = micros();
-  if (now - lastStep < STEP_INTERVAL_US) return;
+  if (now - lastStep < interval) return;
 
   lastStep = now;
 

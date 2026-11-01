@@ -34,6 +34,8 @@ void updateElevator() {
         enterFault("FAULT: wrong way");
       } else if (now - travelStarted >= MOVE_TIMEOUT_MS) {
         enterFault("FAULT: timeout");
+      } else {
+        updateCabinSpeed(count);
       }
       break;
     }

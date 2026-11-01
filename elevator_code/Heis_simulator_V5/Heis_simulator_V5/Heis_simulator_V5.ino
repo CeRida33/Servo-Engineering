@@ -3,17 +3,17 @@
 #include <util/atomic.h>
 
 // DC motor = cabin, position from the motor encoder (1 floor = 1 flywheel turn).
-// Stepper motor = door. Start with the cabin at floor 1, door closed.
+// Stepper motor = door. Start at floor 1, door closed.
 
 #define DEBUG 0  // 1 = also print motorCount (mixes with the event log)
 
 // ---------- Pins and constants ----------
 
 const byte FLOORS = 7;
-const byte BUTTONS[FLOORS] = {23, 24, 25, 26, 27, 28, 29};     // Floor 1-7
-const byte FLOOR_LEDS[FLOORS] = {48, 47, 46, 45, 44, 43, 42};  // Floot/light 1-7
+const byte BUTTONS[FLOORS] = {23, 24, 25, 26, 27, 28, 29};     // Floor Button 1-7
+const byte FLOOR_LEDS[FLOORS] = {48, 47, 46, 45, 44, 43, 42};  // Floot Light 1-7
 
-// Joystick Y: up/down selects a hall call, centre = cab call.
+// Joystick Y up/down for every floor
 const byte JOY_Y = A2;
 const bool JOYSTICK_UP_IS_HIGH = true;
 const int JOY_LOW = 350;
@@ -23,13 +23,15 @@ const int JOY_HIGH = 674;
 const byte ENCODER_A = 20;
 const byte ENCODER_B = 21;
 const int ENCODER_SIGN = -1;         // Flips count direction
-const long COUNTS_PER_FLOOR = 8384;  // 64 counts/rev x 131
+const long COUNTS_PER_FLOOR = 8384;  // 64 counts/rev x 131(ratio)
 
 // DC motor (DRV8840). Decay LOW = brake at PWM 0.
 const byte PWM_PIN = 7;
 const byte PHASE_PIN = 6;
 const byte DECAY_PIN = 5;
-const byte MOTOR_PWM = 180;
+const byte MOTOR_PWM = 180;       // Full speed
+const byte MIN_PWM = 60;          // Slowest speed that still turns the motor
+const long RAMP_COUNTS = 2500;    // Speed-up / slow-down distance (~30 % of a floor)
 const bool UP_PHASE_HIGH = true;
 
 // Door stepper (DRV8813), half-step.
@@ -39,6 +41,7 @@ const byte ENABLE_B = 67;
 const byte PHASE_B = 66;
 const int DOOR_OPEN_DIRECTION = 1;
 const int DOOR_HALF_STEPS = 200;  // Fully open
+const int DOOR_RAMP_STEPS = 50;   // Door slows down over this many steps at each end
 
 const byte LCD_BACKLIGHT = 4;
 
@@ -75,7 +78,7 @@ enum State {
   OPENING,
   DOOR_OPEN,
   CLOSING,
-  FAULT      // Stays until reset
+  FAULT      
 };
 
 State state = DECIDE;
@@ -97,6 +100,8 @@ volatile byte previousEncoderState = 0;
 long startCount = 0;   // Count at start of move
 long targetCount = 0;  // Count at next floor
 long lastCount = 0;    // Last count in STOPPING
+long rampStartCount = 0;  // Count where the cabin started from rest
+byte cabinPwm = 0;        // Current motor PWM, 0 = stopped
 
 int doorPosition = 0;  // 0 = closed, DOOR_HALF_STEPS = open
 int sequenceIndex = 0;
@@ -116,7 +121,7 @@ unsigned long invalidAt = 0;
 void setup() {
   // Event log for MATLAB (Plotting.ino)
   Serial.begin(115200);
-  Serial.println("t_ms,kind,floor");
+  Serial.println("t_ms,kind,value");
   logEvent('F', 1);
 
   // DC motor off
@@ -158,6 +163,7 @@ void loop() {
   readFloorButtons();
   updateElevator();
   updateDisplay();
+  logPosition();
 #if DEBUG
   debugPrint();
 #endif

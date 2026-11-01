@@ -24,6 +24,17 @@ bool requestOpposite() {
   return oppositeHere || requestAhead(-direction);
 }
 
+// Will the cabin stop at the floor it is driving to? (used to slow down in time)
+bool stopsAtNextFloor() {
+  int next = currentFloor + direction;
+  if (bCab[next] || (direction > 0 ? bUp[next] : bDown[next])) return true;
+
+  for (int f = next + direction; f >= 0 && f < FLOORS; f += direction) {
+    if (requestAt(f)) return false;  // Drives on
+  }
+  return true;                       // Nothing beyond: stops or turns there
+}
+
 // Clears served calls on this floor (REQ 13).
 void clearButtonsHere() {
   bCab[currentFloor] = false;
