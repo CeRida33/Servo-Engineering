@@ -28,13 +28,13 @@ void readFloorButtons() {
         int selectedDirection = joystickDirection();
 
         if (selectedDirection == 0) {
-          bCab[f] = true;                       // REQ 11
+          bCab[f] = true;                       
           logEvent('C', f + 1);
         } else if (selectedDirection > 0 && f < FLOORS - 1) {
-          bUp[f] = true;                        // REQ 9
+          bUp[f] = true;                        
           logEvent('U', f + 1);
         } else if (selectedDirection < 0 && f > 0) {
-          bDown[f] = true;                      // REQ 10
+          bDown[f] = true;                      
           logEvent('D', f + 1);
         } else {
           invalidShown = true;                  // UP at top / DOWN at floor 1

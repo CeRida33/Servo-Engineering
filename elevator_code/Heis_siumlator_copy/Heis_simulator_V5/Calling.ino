@@ -35,7 +35,7 @@ bool stopsAtNextFloor() {
   return true;                       // Nothing beyond: stops or turns there
 }
 
-// Clears served calls on this floor (REQ 13).
+// Clears served calls on this floor
 void clearButtonsHere() {
   bCab[currentFloor] = false;
 

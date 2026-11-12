@@ -7,7 +7,7 @@ void printLine(byte row, const char *text) {
   while (n++ < 16) lcd.write(' ');
 }
 
-// REQ 7
+//  display shows when door is halfopen, open or closed
 const char *doorText() {
   if (state == DOOR_OPEN) return "OPEN";
   if (state == OPENING || state == CLOSING) return "HALF";

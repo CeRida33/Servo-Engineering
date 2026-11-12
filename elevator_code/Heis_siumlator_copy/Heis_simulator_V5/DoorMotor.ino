@@ -16,7 +16,7 @@ void releaseDoor() {
   digitalWrite(ENABLE_B, LOW);
 }
 
-// Motor off; the door opens only at standstill (SAF 8).
+// Motor off; the door opens only at standstill.
 void startStopping() {
   stopCabin();
   lastCount = readMotorCount();
@@ -34,12 +34,12 @@ void startClosing() {
   setState(CLOSING);
 }
 
-// Moves one floor in the current direction. Door must be closed (SAF 8).
+// Moves one floor in the current direction. Door must be closed.
 void startOneFloorMove() {
   if (doorPosition != 0) return;
 
   int nextFloor = currentFloor + direction;
-  if (nextFloor < 0 || nextFloor >= FLOORS) return;  // REQ 5 and 6
+  if (nextFloor < 0 || nextFloor >= FLOORS) return;  
 
   startCount = readMotorCount();
   targetCount = nextFloor * COUNTS_PER_FLOOR;  // Absolute target, no drift
@@ -110,7 +110,7 @@ void updateDoor() {
     doorPosition = DOOR_HALF_STEPS;
     releaseDoor();
 
-    clearButtonsHere();  // Only when fully open (REQ 13)
+    clearButtonsHere();  // Only when fully open 
     doorOpened = millis();
     setState(DOOR_OPEN);
   } else if (state == CLOSING && doorPosition <= 0) {
