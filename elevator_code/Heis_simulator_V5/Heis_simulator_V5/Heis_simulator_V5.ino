@@ -38,7 +38,7 @@ void setup() {
 }
 
 void loop() {
-  if (buttons.read()) {  // Invalid press (UP at top / DOWN at floor 1)
+  if (buttons.read()) {  // invalid choises
     display.showInvalid();
   }
 
