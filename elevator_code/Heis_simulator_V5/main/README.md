@@ -21,12 +21,13 @@ One class per box in the UML class diagram, each in its own `.h`/`.cpp`:
 | `Display` | LCD and floor lights |
 | `Logger` | Sends events and positions over serial for MATLAB |
 
-`Heis_simulator_V5.ino` creates the objects and runs `setup()` and `loop()`.
+`main.ino` creates the objects and runs `setup()` and `loop()`.
+Arduino requires the `.ino` file to have the same name as its folder, so the folder is called `main` too.
 `dac.h`/`dac.cpp` set the door motor current (from the lab).
 
 ## Use
 
-1. Open `Heis_simulator_V5.ino` in the Arduino IDE, board **Arduino Mega 2560**.
+1. Open `main/main.ino` in the Arduino IDE, board **Arduino Mega 2560**.
 2. Upload. The elevator starts at floor 1 with the door closed.
 3. Press a floor button: joystick centre = cabin request, up/down = hall call.
 
